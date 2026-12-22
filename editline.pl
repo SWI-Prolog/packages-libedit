@@ -142,7 +142,8 @@ os_stream(Stream) :-
 %       `history` or `100` if this flag is not defined.
 %     - alert_signo(+Integer)
 %       Signal used for making thread_signal/2 work while the thread
-%       is in a blocking system call.
+%       is in a blocking system call.  Default is the signal from
+%       prolog_alert_signal/2.  0 means no alert signal is used.
 
 el_wrap :-
     el_wrap([]).
@@ -174,7 +175,10 @@ el_default(history(Size)) :-
 :- if(current_predicate(prolog_alert_signal/2)).
 el_default(alert_signo(SigNo)) :-
     prolog_alert_signal(SigName, SigName),
-    current_signal(SigName, SigNo, _Handler).
+    (   SigName == 0
+    ->  SigNo = 0
+    ;   current_signal(SigName, SigNo, _Handler)
+    ).
 :- endif.
 
 add_prolog_commands(Input) :-
@@ -260,7 +264,8 @@ enable_windows_eof(_).
 %   the editrc(5) file to determine which settings to use.
 
 el_wrap(ProgName, In, Out, Error) :-
-    el_wrap(ProgName, In, Out, Error, []).
+    findall(alert_signo(SigNo), el_default(alert_signo(SigNo)), Options),
+    el_wrap(ProgName, In, Out, Error, Options).
 
 %!  el_setup(+In:stream) is nondet.
 %

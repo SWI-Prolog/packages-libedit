@@ -832,10 +832,11 @@ static bool always_signals_prepared = false;
 /* Signals handled while we are inside el_gets().
  * el_signals[0] is SWI-Prolog's _alert_ signal, i.e., the signal
  * used to make blocking system calls return using EINTR such that
- * we can process synchronous Prolog signals.
+ * we can process synchronous Prolog signals.  It is set from the
+ * alert_signo option of el_wrap/5.  0 means there is no alert signal.
  */
 static sigstate el_signals[] =
-{ { SIGUSR2 },			/* See above.  Must be first */
+{ { 0 },				/* See above.  Must be first */
   { SIGINT },
 #ifdef SIGTSTP
   { SIGTSTP },
@@ -862,7 +863,7 @@ static sigstate cont_signals[] =
 static void
 prepare_signals(sigstate *s)
 { for(; s->signo != -1; s++)
-  { if ( !s->prepared )
+  { if ( s->signo && !s->prepared )
     { struct sigaction new;
 
       memset(&new, 0, sizeof(new));
@@ -877,8 +878,10 @@ prepare_signals(sigstate *s)
 static void
 restore_signals(sigstate *s)
 { for(; s->signo != -1; s++)
-  { sigaction(s->signo, &s->old_state, NULL);
-    s->prepared = false;
+  { if ( s->prepared )
+    { sigaction(s->signo, &s->old_state, NULL);
+      s->prepared = false;
+    }
   }
 }
 
@@ -2299,8 +2302,7 @@ pl_wrap(term_t progid, term_t tin, term_t tout, term_t terr, term_t options)
   if ( pipes )
     el_flags |= EPILOG;
 #ifdef O_SIGNALS
-  if ( alert )
-    el_signals[0].signo = alert;
+  el_signals[0].signo = alert;
 #else
   (void)alert;
 #endif
